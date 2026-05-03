@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Bayad"/>
+<title>Bayad — Bills Tracker</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,700;1,9..144,300&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --ink:#1a1714;--ink2:#5c5752;--ink3:#9a9590;
+  --paper:#faf8f4;--card:#ffffff;--surface:#f3f0ea;--surface2:#e8e4dc;
+  --green:#2a6049;--green-bg:#e6f2ec;--green-dark:#1a3d2e;
+  --red:#8b2020;--red-bg:#fbeaea;--red-dark:#5c1414;
+  --amber:#7a4f0a;--amber-bg:#fdf3dc;--amber-dark:#4d3206;
+  --blue:#1a4a7a;--blue-bg:#e6f0fb;
+  --border:#ddd9d0;--border2:#c8c3b8;
+  --font:'DM Sans',system-ui,sans-serif;
+  --serif:'Fraunces',Georgia,serif;
+  --r:14px;--r-sm:10px;--r-xs:7px;
+  --shadow:0 1px 3px rgba(0,0,0,.08);
+}
+html,body{height:100%;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:15px;-webkit-font-smoothing:antialiased}
+
+/* ── LAYOUT ── */
+.app{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+.view{display:none;flex:1;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.view.active{display:flex}
+.scroll-body{padding:16px 14px 90px;flex:1}
+
+/* ── NAV BAR ── */
+.navbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:var(--card);border-top:1px solid var(--border);display:flex;z-index:50;padding-bottom:env(safe-area-inset-bottom)}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px;cursor:pointer;border:none;background:none;font-family:var(--font);color:var(--ink3);font-size:10px;font-weight:500;letter-spacing:.02em}
+.nav-item.active{color:var(--green)}
+.nav-icon{font-size:20px;line-height:1}
+
+/* ── TOP BAR ── */
+.topbar{padding:16px 14px 8px;display:flex;align-items:center;justify-content:space-between;background:var(--paper);position:sticky;top:0;z-index:10}
+.topbar-title{font-family:var(--serif);font-size:24px;font-weight:700;color:var(--ink);letter-spacing:-0.5px}
+.topbar-sub{font-size:12px;color:var(--ink3);margin-top:1px}
+.icon-btn{background:var(--surface);border:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:17px;color:var(--ink2);flex-shrink:0}
+.icon-btn:active{background:var(--surface2)}
+
+/* ── SYNC STATUS ── */
+.sync-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;background:var(--surface);font-size:11px;color:var(--ink2);margin-bottom:14px;border:1px solid var(--border)}
+.sdot{width:6px;height:6px;border-radius:50%;background:var(--border2);flex-shrink:0;transition:background .3s}
+.sdot.ok{background:var(--green)}.sdot.busy{background:var(--amber);animation:pulse 1s infinite}.sdot.err{background:var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.sync-btn-sm{background:none;border:none;color:var(--green);font-size:11px;cursor:pointer;padding:0;font-family:var(--font);font-weight:500;margin-left:4px}
+
+/* ── DASHBOARD SECTIONS ── */
+.section-label{font-size:11px;font-weight:500;color:var(--ink3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;margin-top:18px}
+.section-label:first-child{margin-top:0}
+
+/* ── ALERT CARDS ── */
+.alert-card{border-radius:var(--r);padding:14px 15px;margin-bottom:8px;display:flex;align-items:flex-start;gap:12px}
+.alert-card.overdue{background:var(--red-bg);border:1px solid #f0c0c0}
+.alert-card.due-soon{background:var(--amber-bg);border:1px solid #f0d8a0}
+.alert-icon{font-size:20px;flex-shrink:0;margin-top:1px}
+.alert-info{flex:1;min-width:0}
+.alert-name{font-size:14px;font-weight:500;color:var(--ink)}
+.alert-meta{font-size:12px;color:var(--ink2);margin-top:2px}
+.alert-action{background:var(--ink);color:#fff;border:none;border-radius:var(--r-xs);padding:7px 12px;font-size:12px;font-weight:500;cursor:pointer;font-family:var(--font);white-space:nowrap;flex-shrink:0;align-self:center}
+.alert-action:active{opacity:.8}
+
+/* ── MONTH SUMMARY ── */
+.month-strip{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.month-strip button{background:var(--card);border:1px solid var(--border);border-radius:var(--r-sm);width:32px;height:32px;cursor:pointer;font-size:14px;color:var(--ink);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.month-strip button:active{background:var(--surface)}
+.month-lbl{flex:1;text-align:center;font-family:var(--serif);font-size:16px;font-weight:500;color:var(--ink)}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.stat-box{background:var(--card);border:1px solid var(--border);border-radius:var(--r-sm);padding:11px 8px;text-align:center;box-shadow:var(--shadow)}
+.stat-box .sv{font-size:15px;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-box .sl{font-size:10px;color:var(--ink3);margin-top:3px;text-transform:uppercase;letter-spacing:.04em}
+.stat-box.s-paid .sv{color:var(--green)}
+.stat-box.s-rem .sv{color:var(--red)}
+.pbar{height:5px;background:var(--surface2);border-radius:3px;overflow:hidden;margin-bottom:4px}
+.pfill{height:100%;background:var(--green);border-radius:3px;transition:width .4s ease}
+.plbl{font-size:11px;color:var(--ink3);text-align:right;margin-bottom:16px}
+
+/* ── BILL ROW (monthly) ── */
+.bill-row{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:13px 14px;display:flex;align-items:center;gap:11px;margin-bottom:7px;cursor:pointer;box-shadow:var(--shadow)}
+.bill-row:active{background:var(--surface)}
+.bill-row.is-paid{opacity:.7}
+.bico{width:38px;height:38px;border-radius:10px;background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0}
+.binfo{flex:1;min-width:0}
+.bname{font-size:14px;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bmeta{font-size:11px;color:var(--ink3);margin-top:2px}
+.bright{text-align:right;flex-shrink:0}
+.bamt{font-size:14px;font-weight:500;color:var(--ink)}
+.bamt.unpaid{color:var(--ink3);font-style:italic}
+.pill{display:inline-block;font-size:10px;font-weight:500;padding:2px 8px;border-radius:20px;margin-top:4px}
+.p-paid{background:var(--green-bg);color:var(--green-dark)}
+.p-unpaid{background:var(--surface);color:var(--ink3)}
+.p-overdue{background:var(--red-bg);color:var(--red-dark)}
+.p-soon{background:var(--amber-bg);color:var(--amber-dark)}
+
+/* ── BILLERS LIST ── */
+.biller-row{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:13px 14px;display:flex;align-items:center;gap:11px;margin-bottom:7px;box-shadow:var(--shadow)}
+.biller-info{flex:1;min-width:0}
+.biller-name{font-size:14px;font-weight:500;color:var(--ink)}
+.biller-meta{font-size:11px;color:var(--ink3);margin-top:2px}
+.biller-actions{display:flex;gap:6px;flex-shrink:0}
+.btn-sm{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xs);padding:6px 10px;font-size:12px;cursor:pointer;font-family:var(--font);color:var(--ink2);font-weight:500}
+.btn-sm:active{background:var(--surface2)}
+.btn-sm.danger{color:var(--red);border-color:#f0c0c0;background:var(--red-bg)}
+
+/* ── ADD BTN ── */
+.fab{position:fixed;bottom:calc(62px + env(safe-area-inset-bottom));right:16px;width:52px;height:52px;border-radius:50%;background:var(--green);color:#fff;border:none;font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(42,96,73,.4);z-index:40}
+.fab:active{background:var(--green-dark)}
+
+/* ── BOTTOM SHEET ── */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:flex-end;justify-content:center}
+.overlay.on{display:flex}
+.sheet{background:var(--card);border-radius:20px 20px 0 0;width:100%;max-width:480px;max-height:93vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sheet-pad{padding:0 16px calc(32px + env(safe-area-inset-bottom))}
+.handle{width:38px;height:4px;background:var(--border2);border-radius:2px;margin:12px auto 0}
+.shdr{display:flex;align-items:center;justify-content:space-between;padding:16px 0 14px}
+.shdr h2{font-family:var(--serif);font-size:18px;font-weight:700;color:var(--ink)}
+.xbtn{background:var(--surface);border:none;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:17px;color:var(--ink2);display:flex;align-items:center;justify-content:center}
+
+/* ── FORM ── */
+.fg{margin-bottom:14px}
+.fg label{display:block;font-size:11px;font-weight:500;color:var(--ink2);margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em}
+.fg input,.fg select,.fg textarea{width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-size:15px;background:var(--card);color:var(--ink);font-family:var(--font);appearance:none;-webkit-appearance:none}
+.fg input:focus,.fg select:focus,.fg textarea:focus{outline:none;border-color:var(--green)}
+.fg textarea{resize:none;height:70px;font-size:14px}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.egrid{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.eo{font-size:20px;cursor:pointer;padding:6px 8px;border-radius:var(--r-xs);border:1.5px solid transparent;line-height:1}
+.eo.es{border-color:var(--green);background:var(--green-bg)}
+.eo:active{background:var(--surface)}
+.hint{font-size:12px;color:var(--ink3);margin-top:5px;line-height:1.5}
+
+/* ── PROOF ── */
+.proof-area{margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
+.proof-area label{font-size:11px;font-weight:500;color:var(--ink2);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:8px}
+.proof-upload{border:1.5px dashed var(--border2);border-radius:var(--r-sm);padding:20px;text-align:center;cursor:pointer;font-size:14px;color:var(--ink3);background:var(--surface)}
+.proof-upload:active{background:var(--surface2)}
+.proof-thumb{max-width:100%;border-radius:var(--r-sm);margin-top:10px;max-height:200px;object-fit:contain;border:1px solid var(--border);display:block}
+.proof-btns{display:flex;gap:10px;margin-top:8px}
+.pvbtn{font-size:13px;color:var(--green);cursor:pointer;background:none;border:none;font-family:var(--font);font-weight:500;padding:0}
+.prbtn{font-size:13px;color:var(--red);cursor:pointer;background:none;border:none;font-family:var(--font);font-weight:500;padding:0}
+
+/* ── BUTTONS ── */
+.btn-primary{width:100%;padding:14px;background:var(--green);color:#fff;border:none;border-radius:var(--r-sm);font-size:15px;font-weight:500;cursor:pointer;margin-top:14px;font-family:var(--font)}
+.btn-primary:active{background:var(--green-dark)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-danger{width:100%;padding:12px;background:none;color:var(--red);border:1.5px solid #f0c0c0;border-radius:var(--r-sm);font-size:14px;cursor:pointer;margin-top:8px;font-family:var(--font);font-weight:500}
+.btn-danger:active{background:var(--red-bg)}
+.btn-secondary{width:100%;padding:12px;background:var(--surface);color:var(--ink2);border:1px solid var(--border);border-radius:var(--r-sm);font-size:14px;cursor:pointer;margin-top:8px;font-family:var(--font);font-weight:500}
+
+/* ── SETUP SCREEN ── */
+.setup-screen{padding:32px 20px;display:flex;flex-direction:column;gap:16px;flex:1}
+.setup-logo{font-family:var(--serif);font-size:36px;font-weight:700;color:var(--ink);letter-spacing:-1px}
+.setup-tagline{font-size:15px;color:var(--ink2);line-height:1.6;margin-top:-8px}
+.setup-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px;box-shadow:var(--shadow)}
+.setup-card h3{font-size:15px;font-weight:500;color:var(--ink);margin-bottom:6px}
+.setup-card p{font-size:13px;color:var(--ink2);line-height:1.65;margin-bottom:12px}
+.setup-card input{width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-size:14px;background:var(--surface);color:var(--ink);font-family:var(--font)}
+.setup-card input:focus{outline:none;border-color:var(--green)}
+.connect-btn{width:100%;padding:13px;background:var(--green);color:#fff;border:none;border-radius:var(--r-sm);font-size:15px;font-weight:500;cursor:pointer;margin-top:10px;font-family:var(--font)}
+.connect-btn:active{background:var(--green-dark)}
+.skip-btn{background:none;border:none;color:var(--ink3);font-size:13px;cursor:pointer;font-family:var(--font);text-decoration:underline;text-align:center;width:100%;padding:8px}
+
+/* ── LIGHTBOX ── */
+.lb{display:none;position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:200;align-items:center;justify-content:center}
+.lb.on{display:flex}
+.lb img{max-width:95%;max-height:90vh;border-radius:var(--r-sm);object-fit:contain}
+.lbx{position:absolute;top:18px;right:18px;background:rgba(255,255,255,.18);border:none;color:#fff;width:36px;height:36px;border-radius:50%;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+/* ── EMPTY ── */
+.empty-state{text-align:center;padding:40px 20px;color:var(--ink3);font-size:14px;line-height:2}
+.empty-state .big{font-size:36px;display:block;margin-bottom:8px}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:calc(72px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#1a1714;color:#fff;font-size:13px;padding:10px 20px;border-radius:24px;z-index:300;display:none;white-space:nowrap;font-family:var(--font);font-weight:500}
+.toast.on{display:block}
+
+/* ── SETTINGS ── */
+.settings-item{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px 15px;display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;box-shadow:var(--shadow)}
+.settings-item-label{font-size:14px;font-weight:500;color:var(--ink)}
+.settings-item-sub{font-size:12px;color:var(--ink3);margin-top:2px}
+.settings-btn{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xs);padding:7px 13px;font-size:13px;cursor:pointer;font-family:var(--font);color:var(--ink2);font-weight:500}
+.settings-btn:active{background:var(--surface2)}
+.settings-btn.danger{color:var(--red);border-color:#f0c0c0;background:var(--red-bg)}
+.divider{height:1px;background:var(--border);margin:16px 0}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════ SETUP VIEW ═══════════════════════════════ -->
+<div class="app">
+<div id="view-setup" class="view active">
+  <div class="setup-screen">
+    <div>
+      <div class="setup-logo">Bayad.</div>
+      <div class="setup-tagline">Your monthly bills,<br>always under control.</div>
+    </div>
+    <div class="setup-card">
+      <h3>Connect to Google Drive</h3>
+      <p>Paste your Google Apps Script Web App URL below to enable free sync across your iPhone and MacBook. Your data stays in your own Google Drive — forever free.</p>
+      <input type="url" id="script-url-input" placeholder="https://script.google.com/macros/s/.../exec"/>
+      <button class="connect-btn" onclick="saveScriptUrl()">Connect & Sync</button>
+    </div>
+    <button class="skip-btn" onclick="skipSetup()">Skip for now — use local storage only</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ DASHBOARD VIEW ═══════════════════════════ -->
+<div id="view-dashboard" class="view">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title">Bayad.</div>
+      <div class="topbar-sub" id="dash-date"></div>
+    </div>
+    <button class="icon-btn" onclick="syncNow()" title="Sync">↻</button>
+  </div>
+  <div class="scroll-body">
+    <div class="sync-pill">
+      <div class="sdot" id="sdot"></div>
+      <span id="slbl">Not synced</span>
+      <button class="sync-btn-sm" onclick="syncNow()">Sync now</button>
+    </div>
+
+    <div id="alerts-section"></div>
+
+    <div class="section-label">This Month</div>
+    <div class="month-strip">
+      <button onclick="changeMonth(-1)">&#8592;</button>
+      <span class="month-lbl" id="month-lbl"></span>
+      <button onclick="changeMonth(1)">&#8594;</button>
+    </div>
+    <div class="stats-row">
+      <div class="stat-box"><div class="sv" id="s-total">₱0</div><div class="sl">Total</div></div>
+      <div class="stat-box s-paid"><div class="sv" id="s-paid">₱0</div><div class="sl">Paid</div></div>
+      <div class="stat-box s-rem"><div class="sv" id="s-rem">₱0</div><div class="sl">Left</div></div>
+    </div>
+    <div class="pbar"><div class="pfill" id="pfill" style="width:0%"></div></div>
+    <div class="plbl" id="plbl">0% paid</div>
+
+    <div class="section-label">Bills</div>
+    <div id="bills-list"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ BILLERS VIEW ═══════════════════════════════ -->
+<div id="view-billers" class="view">
+  <div class="topbar">
+    <div class="topbar-title">Billers</div>
+  </div>
+  <div class="scroll-body">
+    <div class="section-label">Your recurring billers</div>
+    <div id="billers-list"></div>
+    <div class="empty-state" id="billers-empty" style="display:none">
+      <span class="big">🏦</span>Add your recurring billers<br>and they'll appear each month automatically.
+    </div>
+  </div>
+  <button class="fab" onclick="openAddBiller()">+</button>
+</div>
+
+<!-- ═══════════════════════════════ SETTINGS VIEW ═══════════════════════════════ -->
+<div id="view-settings" class="view">
+  <div class="topbar">
+    <div class="topbar-title">Settings</div>
+  </div>
+  <div class="scroll-body">
+    <div class="section-label">Sync</div>
+    <div class="settings-item">
+      <div><div class="settings-item-label">Google Drive Sync</div><div class="settings-item-sub" id="settings-sync-status">Not connected</div></div>
+      <button class="settings-btn" onclick="showSetup()">Change</button>
+    </div>
+    <div class="settings-item">
+      <div><div class="settings-item-label">Manual Sync</div><div class="settings-item-sub">Pull latest data from Drive</div></div>
+      <button class="settings-btn" onclick="syncNow()">Sync ↻</button>
+    </div>
+    <div class="divider"></div>
+    <div class="section-label">Data</div>
+    <div class="settings-item">
+      <div><div class="settings-item-label">Due Soon Warning</div><div class="settings-item-sub">Days before due date to warn you</div></div>
+      <select id="warn-days-setting" onchange="saveWarnDays()" style="border:1px solid var(--border);border-radius:var(--r-xs);padding:6px 10px;font-size:13px;background:var(--surface);font-family:var(--font);color:var(--ink)">
+        <option value="3">3 days</option>
+        <option value="5" selected>5 days</option>
+        <option value="7">7 days</option>
+        <option value="10">10 days</option>
+      </select>
+    </div>
+    <div class="divider"></div>
+    <div class="settings-item">
+      <div><div class="settings-item-label">Clear all local data</div><div class="settings-item-sub">Does not delete from Drive</div></div>
+      <button class="settings-btn danger" onclick="clearLocal()">Clear</button>
+    </div>
+    <div class="divider"></div>
+    <div style="text-align:center;padding:16px 0;font-size:12px;color:var(--ink3)">Bayad v1.0 · Built for your peace of mind</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ NAVBAR ═══════════════════════════════ -->
+<nav class="navbar">
+  <button class="nav-item active" id="nav-dashboard" onclick="switchView('dashboard')">
+    <span class="nav-icon">🏠</span>Home
+  </button>
+  <button class="nav-item" id="nav-billers" onclick="switchView('billers')">
+    <span class="nav-icon">🏦</span>Billers
+  </button>
+  <button class="nav-item" id="nav-settings" onclick="switchView('settings')">
+    <span class="nav-icon">⚙️</span>Settings
+  </button>
+</nav>
+</div>
+
+<!-- ═══════════════════════════════ SHEET: MARK PAID ═══════════════════════════ -->
+<div class="overlay" id="overlay-pay" onclick="closeBg('overlay-pay')">
+<div class="sheet">
+  <div class="sheet-pad">
+    <div class="handle"></div>
+    <div class="shdr">
+      <h2 id="pay-sheet-title">Mark as Paid</h2>
+      <button class="xbtn" onclick="closeOverlay('overlay-pay')">&#215;</button>
+    </div>
+    <div class="fg">
+      <label>Actual amount due (₱)</label>
+      <input type="number" id="pay-amount" placeholder="Enter amount" min="0" step="1"/>
+      <div class="hint">Enter the exact amount shown on your bill this month.</div>
+    </div>
+    <div class="fg">
+      <label>Date paid</label>
+      <input type="date" id="pay-date"/>
+    </div>
+    <div class="proof-area">
+      <label>Payment screenshot</label>
+      <div class="proof-upload" id="pay-dropz" onclick="document.getElementById('pay-img').click()">📎 Tap to attach screenshot from photos</div>
+      <input type="file" id="pay-img" accept="image/*" style="display:none" onchange="handlePayImg(event)"/>
+      <img id="pay-preview" class="proof-thumb" style="display:none"/>
+      <div class="proof-btns" id="pay-proof-btns" style="display:none">
+        <button class="pvbtn" onclick="openLb('pay')">View full size</button>
+        <button class="prbtn" onclick="removePayProof()">Remove</button>
+      </div>
+    </div>
+    <button class="btn-primary" id="pay-save-btn" onclick="savePayment()">Mark as Paid</button>
+    <button class="btn-secondary" onclick="closeOverlay('overlay-pay')">Cancel</button>
+  </div>
+</div>
+</div>
+
+<!-- ═══════════════════════════════ SHEET: VIEW BILL ═══════════════════════════ -->
+<div class="overlay" id="overlay-bill" onclick="closeBg('overlay-bill')">
+<div class="sheet">
+  <div class="sheet-pad">
+    <div class="handle"></div>
+    <div class="shdr">
+      <h2 id="bill-sheet-title">Bill Details</h2>
+      <button class="xbtn" onclick="closeOverlay('overlay-bill')">&#215;</button>
+    </div>
+    <div id="bill-sheet-body"></div>
+  </div>
+</div>
+</div>
+
+<!-- ═══════════════════════════════ SHEET: ADD/EDIT BILLER ═══════════════════════ -->
+<div class="overlay" id="overlay-biller" onclick="closeBg('overlay-biller')">
+<div class="sheet">
+  <div class="sheet-pad">
+    <div class="handle"></div>
+    <div class="shdr">
+      <h2 id="biller-sheet-title">Add Biller</h2>
+      <button class="xbtn" onclick="closeOverlay('overlay-biller')">&#215;</button>
+    </div>
+    <div class="fg">
+      <label>Biller name</label>
+      <input type="text" id="b-name" placeholder="e.g. Meralco, PLDT, Netflix"/>
+    </div>
+    <div class="fg">
+      <label>Typical amount (₱) — optional</label>
+      <input type="number" id="b-amount" placeholder="Approximate monthly amount" min="0" step="1"/>
+      <div class="hint">Just a reference. You'll enter the exact amount each month when paying.</div>
+    </div>
+    <div class="frow">
+      <div class="fg">
+        <label>Due day type</label>
+        <select id="b-day-type" onchange="toggleDayType()">
+          <option value="calendar">Calendar day</option>
+          <option value="workday">Working day</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label>Day of month</label>
+        <input type="number" id="b-due-day" placeholder="e.g. 15" min="1" max="31"/>
+      </div>
+    </div>
+    <div class="fg" id="workday-hint-box" style="display:none">
+      <div class="hint">💡 "Working day 5" means the 5th business day of the month (Mon–Fri, excludes weekends). For example, if the month starts on Wednesday, the 5th working day would be the 9th.</div>
+    </div>
+    <div class="fg">
+      <label>Icon</label>
+      <div class="egrid" id="biller-egrid"></div>
+    </div>
+    <button class="btn-primary" id="biller-save-btn" onclick="saveBiller()">Save Biller</button>
+    <button class="btn-danger" id="biller-del-btn" style="display:none" onclick="deleteBiller()">Delete Biller</button>
+  </div>
+</div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lb" id="lb" onclick="closeLb()">
+  <button class="lbx">&#215;</button>
+  <img id="lbimg" src=""/>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+const EMOJIS=['💡','💧','📱','🌐','🏠','🚗','💳','🎓','🏥','📺','🍽️','🛒','💼','🔧','📦','🏦','📡','🎮','🌿','☀️'];
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MONTHS_SHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+let state = {
+  billers: [],      // [{id, name, typicalAmount, dueDayType, dueDay, icon}]
+  payments: {},     // key: "billerId_YYYY_MM" → {amount, datePaid, proof, status:'paid'}
+  scriptUrl: '',
+  warnDays: 5
+};
+let curY, curM, editBillerId=null, payingKey=null, payProof=null, billerIcon='💳';
+let syncing=false;
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+function init(){
+  const n=new Date(); curY=n.getFullYear(); curM=n.getMonth();
+  loadLocal();
+  buildBillerEgrid();
+  const url=state.scriptUrl;
+  if(!url){
+    showView('setup');
+  } else {
+    showView('dashboard');
+    renderAll();
+    syncFromDrive();
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  LOCAL STORAGE
+// ═══════════════════════════════════════════════════════
+function loadLocal(){
+  try{
+    const s=localStorage.getItem('bayad_state');
+    if(s){ const p=JSON.parse(s); Object.assign(state,p); }
+  }catch(e){}
+  const wd=document.getElementById('warn-days-setting');
+  if(wd) wd.value=state.warnDays||5;
+}
+function saveLocal(){ localStorage.setItem('bayad_state',JSON.stringify(state)); }
+function saveWarnDays(){
+  state.warnDays=parseInt(document.getElementById('warn-days-setting').value)||5;
+  saveLocal(); renderAll();
+}
+function clearLocal(){
+  if(!confirm('Clear all local data? This only affects this device.'))return;
+  localStorage.removeItem('bayad_state');
+  state={billers:[],payments:{},scriptUrl:state.scriptUrl,warnDays:5};
+  renderAll(); toast('Local data cleared');
+}
+
+// ═══════════════════════════════════════════════════════
+//  SETUP / SETTINGS
+// ═══════════════════════════════════════════════════════
+function saveScriptUrl(){
+  const url=document.getElementById('script-url-input').value.trim();
+  if(!url||!url.startsWith('https://script.google.com')){
+    toast('Please enter a valid Apps Script URL'); return;
+  }
+  state.scriptUrl=url; saveLocal();
+  showView('dashboard'); renderAll();
+  syncFromDrive();
+}
+function skipSetup(){
+  showView('dashboard'); renderAll();
+  toast('Using local storage only');
+}
+function showSetup(){
+  document.getElementById('script-url-input').value=state.scriptUrl||'';
+  showView('setup');
+}
+
+// ═══════════════════════════════════════════════════════
+//  VIEWS / NAV
+// ═══════════════════════════════════════════════════════
+function showView(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const ni=document.getElementById('nav-'+name);
+  if(ni)ni.classList.add('active');
+}
+function switchView(name){
+  showView(name);
+  if(name==='billers')renderBillers();
+  if(name==='settings')renderSettings();
+}
+
+// ═══════════════════════════════════════════════════════
+//  SYNC — GOOGLE APPS SCRIPT
+// ═══════════════════════════════════════════════════════
+function setSyncUI(s,msg){
+  document.getElementById('sdot').className='sdot'+(s?' '+s:'');
+  document.getElementById('slbl').textContent=msg;
+}
+async function syncFromDrive(){
+  if(!state.scriptUrl||syncing)return;
+  syncing=true; setSyncUI('busy','Loading from Drive…');
+  try{
+    const r=await fetch(state.scriptUrl+'?action=read');
+    const d=await r.json();
+    if(d.billers!==undefined) state.billers=d.billers||[];
+    if(d.payments!==undefined) state.payments=d.payments||{};
+    saveLocal(); renderAll();
+    const t=new Date();
+    setSyncUI('ok','Synced · '+t.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit'}));
+    toast('Synced from Drive ✓');
+  }catch(e){
+    setSyncUI('err','Sync failed');
+    toast('Could not reach Drive');
+  }
+  syncing=false;
+}
+async function saveToDrive(){
+  if(!state.scriptUrl)return;
+  setSyncUI('busy','Saving…');
+  try{
+    await fetch(state.scriptUrl,{
+      method:'POST',
+      headers:{'Content-Type':'text/plain'},
+      body:JSON.stringify({action:'write',billers:state.billers,payments:state.payments})
+    });
+    const t=new Date();
+    setSyncUI('ok','Synced · '+t.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){
+    setSyncUI('err','Save failed — stored locally');
+  }
+}
+async function syncNow(){ await syncFromDrive(); renderAll(); }
+
+// ═══════════════════════════════════════════════════════
+//  DATE HELPERS
+// ═══════════════════════════════════════════════════════
+function getDueDate(biller, year, month){
+  // month is 0-indexed
+  if(biller.dueDayType==='workday'){
+    let count=0, day=1;
+    while(day<=31){
+      const d=new Date(year,month,day);
+      if(d.getMonth()!==month)break;
+      const dow=d.getDay();
+      if(dow>=1&&dow<=5){ count++; if(count===biller.dueDay)return d; }
+      day++;
+    }
+    return null;
+  } else {
+    const lastDay=new Date(year,month+1,0).getDate();
+    const day=Math.min(biller.dueDay,lastDay);
+    return new Date(year,month,day);
+  }
+}
+function fmt(n){
+  if(n===undefined||n===null||n==='')return '—';
+  return '₱'+Number(n).toLocaleString('en-PH',{minimumFractionDigits:0,maximumFractionDigits:0});
+}
+function fmtDate(d){ return d.toLocaleDateString('en-PH',{month:'short',day:'numeric'}); }
+function payKey(billerId,y,m){ return `${billerId}_${y}_${m}`; }
+function daysUntil(d){ const today=new Date(); today.setHours(0,0,0,0); return Math.round((d-today)/(1000*60*60*24)); }
+
+// ═══════════════════════════════════════════════════════
+//  RENDER ALL
+// ═══════════════════════════════════════════════════════
+function renderAll(){
+  renderDashboard();
+  updateSettingsStatus();
+}
+
+function renderDashboard(){
+  const n=new Date();
+  document.getElementById('dash-date').textContent=n.toLocaleDateString('en-PH',{weekday:'long',month:'long',day:'numeric'});
+  document.getElementById('month-lbl').textContent=MONTHS[curM]+' '+curY;
+
+  // alerts — look at current actual month for overdue/due soon
+  const today=new Date(); today.setHours(0,0,0,0);
+  const warnDays=state.warnDays||5;
+  let alertsHTML='';
+  let hasAlerts=false;
+
+  state.billers.forEach(b=>{
+    // check current month
+    const due=getDueDate(b,today.getFullYear(),today.getMonth());
+    if(!due)return;
+    const key=payKey(b.id,today.getFullYear(),today.getMonth());
+    const pmt=state.payments[key];
+    if(pmt&&pmt.status==='paid')return;
+    const days=daysUntil(due);
+    if(days<0){
+      hasAlerts=true;
+      alertsHTML+=`<div class="alert-card overdue">
+        <div class="alert-icon">⚠️</div>
+        <div class="alert-info">
+          <div class="alert-name">${b.icon||'💳'} ${b.name}</div>
+          <div class="alert-meta">Was due ${fmtDate(due)} · ${Math.abs(days)} day${Math.abs(days)!==1?'s':''} overdue</div>
+        </div>
+        <button class="alert-action" onclick="openPaySheet('${key}','${b.id}')">Pay</button>
+      </div>`;
+    } else if(days<=warnDays){
+      hasAlerts=true;
+      alertsHTML+=`<div class="alert-card due-soon">
+        <div class="alert-icon">🔔</div>
+        <div class="alert-info">
+          <div class="alert-name">${b.icon||'💳'} ${b.name}</div>
+          <div class="alert-meta">Due ${fmtDate(due)}${days===0?' · Today!':days===1?' · Tomorrow':' · in '+days+' days'}</div>
+        </div>
+        <button class="alert-action" onclick="openPaySheet('${key}','${b.id}')">Pay</button>
+      </div>`;
+    }
+  });
+
+  const alertsSec=document.getElementById('alerts-section');
+  if(hasAlerts){
+    alertsSec.innerHTML=`<div class="section-label">Needs Attention</div>`+alertsHTML;
+  } else {
+    alertsSec.innerHTML=`<div style="background:var(--green-bg);border:1px solid #b8dfc8;border-radius:var(--r);padding:12px 14px;margin-bottom:14px;font-size:13px;color:var(--green-dark)">✅ All bills up to date!</div>`;
+  }
+
+  // monthly bills list
+  let total=0, paid=0;
+  let billsHTML='';
+  if(state.billers.length===0){
+    billsHTML=`<div class="empty-state"><span class="big">📋</span>No billers yet.<br>Go to Billers tab to add them.</div>`;
+  } else {
+    const sorted=[...state.billers].sort((a,b)=>{
+      const da=getDueDate(a,curY,curM), db=getDueDate(b,curY,curM);
+      if(!da&&!db)return 0; if(!da)return 1; if(!db)return -1;
+      return da-db;
+    });
+    sorted.forEach(b=>{
+      const due=getDueDate(b,curY,curM);
+      const key=payKey(b.id,curY,curM);
+      const pmt=state.payments[key];
+      const amt=pmt?pmt.amount:(b.typicalAmount||null);
+      total+=(b.typicalAmount||0);
+      if(pmt&&pmt.status==='paid')paid+=(pmt.amount||0);
+      let pillClass='p-unpaid', pillLabel='Unpaid';
+      let daysLabel='';
+      if(pmt&&pmt.status==='paid'){pillClass='p-paid';pillLabel='Paid';}
+      else if(due){
+        const days=daysUntil(due);
+        if(days<0){pillClass='p-overdue';pillLabel='Overdue';}
+        else if(days<=warnDays){pillClass='p-soon';pillLabel='Due soon';}
+        daysLabel=due?(' · Due '+fmtDate(due)):'';
+      }
+      billsHTML+=`<div class="bill-row${pmt&&pmt.status==='paid'?' is-paid':''}" onclick="openBillSheet('${key}','${b.id}')">
+        <div class="bico">${b.icon||'💳'}</div>
+        <div class="binfo">
+          <div class="bname">${b.name}</div>
+          <div class="bmeta">${daysLabel}${pmt&&pmt.datePaid?' · Paid '+pmt.datePaid:''}</div>
+        </div>
+        <div class="bright">
+          <div class="bamt${amt?'':' unpaid'}">${amt?fmt(amt):'—'}</div>
+          <span class="pill ${pillClass}">${pillLabel}</span>
+          ${pmt&&pmt.proof?'<div style="font-size:10px;color:var(--ink3);margin-top:2px">📎 receipt</div>':''}
+        </div>
+      </div>`;
+    });
+  }
+  document.getElementById('bills-list').innerHTML=billsHTML;
+  const pct=total>0?Math.round((paid/total)*100):0;
+  document.getElementById('s-total').textContent=fmt(total);
+  document.getElementById('s-paid').textContent=fmt(paid);
+  document.getElementById('s-rem').textContent=fmt(total-paid);
+  document.getElementById('pfill').style.width=pct+'%';
+  document.getElementById('plbl').textContent=pct+'% of estimated total paid';
+}
+
+function changeMonth(d){ curM+=d; if(curM<0){curM=11;curY--}if(curM>11){curM=0;curY++} renderDashboard(); }
+
+function renderBillers(){
+  const list=document.getElementById('billers-list');
+  const empty=document.getElementById('billers-empty');
+  if(!state.billers.length){list.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  list.innerHTML=state.billers.map(b=>{
+    const dayStr=b.dueDayType==='workday'?`Working day ${b.dueDay} of month`:`Day ${b.dueDay} of month`;
+    return `<div class="biller-row">
+      <div class="bico">${b.icon||'💳'}</div>
+      <div class="biller-info">
+        <div class="biller-name">${b.name}</div>
+        <div class="biller-meta">${dayStr}${b.typicalAmount?' · ~'+fmt(b.typicalAmount):''}</div>
+      </div>
+      <div class="biller-actions">
+        <button class="btn-sm" onclick="openEditBiller('${b.id}')">Edit</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderSettings(){
+  updateSettingsStatus();
+  const wd=document.getElementById('warn-days-setting');
+  if(wd)wd.value=state.warnDays||5;
+}
+function updateSettingsStatus(){
+  const el=document.getElementById('settings-sync-status');
+  if(el) el.textContent=state.scriptUrl?'Connected to Google Drive':'Not connected — local only';
+}
+
+// ═══════════════════════════════════════════════════════
+//  BILLER CRUD
+// ═══════════════════════════════════════════════════════
+function buildBillerEgrid(){
+  document.getElementById('biller-egrid').innerHTML=EMOJIS.map(e=>`<span class="eo${e===billerIcon?' es':''}" onclick="selBillerIcon('${e}')">${e}</span>`).join('');
+}
+function selBillerIcon(e){billerIcon=e;buildBillerEgrid();}
+function toggleDayType(){
+  const t=document.getElementById('b-day-type').value;
+  document.getElementById('workday-hint-box').style.display=t==='workday'?'block':'none';
+}
+
+function openAddBiller(){
+  editBillerId=null; billerIcon='💳';
+  document.getElementById('biller-sheet-title').textContent='Add Biller';
+  document.getElementById('b-name').value='';
+  document.getElementById('b-amount').value='';
+  document.getElementById('b-day-type').value='calendar';
+  document.getElementById('b-due-day').value='';
+  document.getElementById('biller-del-btn').style.display='none';
+  document.getElementById('workday-hint-box').style.display='none';
+  buildBillerEgrid();
+  openOverlay('overlay-biller');
+}
+function openEditBiller(id){
+  const b=state.billers.find(x=>x.id===id); if(!b)return;
+  editBillerId=id; billerIcon=b.icon||'💳';
+  document.getElementById('biller-sheet-title').textContent='Edit Biller';
+  document.getElementById('b-name').value=b.name;
+  document.getElementById('b-amount').value=b.typicalAmount||'';
+  document.getElementById('b-day-type').value=b.dueDayType||'calendar';
+  document.getElementById('b-due-day').value=b.dueDay||'';
+  document.getElementById('biller-del-btn').style.display='block';
+  document.getElementById('workday-hint-box').style.display=b.dueDayType==='workday'?'block':'none';
+  buildBillerEgrid();
+  openOverlay('overlay-biller');
+}
+
+async function saveBiller(){
+  const name=document.getElementById('b-name').value.trim();
+  const amount=parseFloat(document.getElementById('b-amount').value)||0;
+  const dayType=document.getElementById('b-day-type').value;
+  const dueDay=parseInt(document.getElementById('b-due-day').value)||0;
+  if(!name){toast('Please enter a biller name');return;}
+  if(!dueDay||dueDay<1||dueDay>31){toast('Please enter a valid due day');return;}
+  const btn=document.getElementById('biller-save-btn');
+  btn.disabled=true; btn.textContent='Saving…';
+  if(editBillerId){
+    const i=state.billers.findIndex(b=>b.id===editBillerId);
+    if(i>=0)state.billers[i]={...state.billers[i],name,typicalAmount:amount,dueDayType:dayType,dueDay,icon:billerIcon};
+  } else {
+    state.billers.push({id:Date.now().toString(),name,typicalAmount:amount,dueDayType:dayType,dueDay,icon:billerIcon});
+  }
+  saveLocal(); closeOverlay('overlay-biller'); renderBillers(); renderDashboard();
+  await saveToDrive();
+  btn.disabled=false; btn.textContent='Save Biller';
+}
+
+async function deleteBiller(){
+  if(!editBillerId)return;
+  const b=state.billers.find(x=>x.id===editBillerId);
+  if(!confirm(`Delete "${b?.name}"? This will remove all its payment history too.`))return;
+  state.billers=state.billers.filter(x=>x.id!==editBillerId);
+  // remove payments
+  Object.keys(state.payments).forEach(k=>{if(k.startsWith(editBillerId+'_'))delete state.payments[k];});
+  saveLocal(); closeOverlay('overlay-biller'); renderBillers(); renderDashboard();
+  await saveToDrive();
+}
+
+// ═══════════════════════════════════════════════════════
+//  PAYMENT FLOW
+// ═══════════════════════════════════════════════════════
+function openPaySheet(key, billerId){
+  payingKey=key; payProof=null;
+  const b=state.billers.find(x=>x.id===billerId);
+  const pmt=state.payments[key];
+  document.getElementById('pay-sheet-title').textContent=(b?b.icon+' ':'')+''+(b?b.name:'')+ ' — Mark as Paid';
+  document.getElementById('pay-amount').value=pmt?pmt.amount:(b&&b.typicalAmount?b.typicalAmount:'');
+  const today=new Date().toISOString().split('T')[0];
+  document.getElementById('pay-date').value=pmt?pmt.datePaid:today;
+  // reset proof
+  if(pmt&&pmt.proof){
+    payProof=pmt.proof;
+    document.getElementById('pay-preview').src=pmt.proof;
+    document.getElementById('pay-preview').style.display='block';
+    document.getElementById('pay-proof-btns').style.display='flex';
+    document.getElementById('pay-dropz').style.display='none';
+  } else {
+    resetPayProofUI();
+  }
+  closeOverlay('overlay-bill');
+  openOverlay('overlay-pay');
+}
+
+function openBillSheet(key, billerId){
+  const b=state.billers.find(x=>x.id===billerId);
+  const pmt=state.payments[key];
+  const due=getDueDate(b,curY,curM);
+  document.getElementById('bill-sheet-title').textContent=(b?b.icon+' ':'')+''+(b?b.name:'');
+  let html='';
+  html+=`<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px">`;
+  html+=row('Biller',b?b.name:'—');
+  html+=row('Due date',due?fmtDate(due):'—');
+  html+=row('Status',pmt&&pmt.status==='paid'?'<span class="pill p-paid">Paid</span>':'<span class="pill p-unpaid">Unpaid</span>');
+  if(pmt&&pmt.status==='paid'){
+    html+=row('Amount paid',fmt(pmt.amount));
+    html+=row('Date paid',pmt.datePaid||'—');
+    if(pmt.proof){
+      html+=`<div><div style="font-size:11px;font-weight:500;color:var(--ink2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Receipt</div>
+      <img src="${pmt.proof}" style="max-width:100%;border-radius:var(--r-sm);max-height:200px;object-fit:contain;border:1px solid var(--border);cursor:pointer" onclick="openLb('bill','${key}')"/>
+      </div>`;
+    }
+    html+=`</div>`;
+    html+=`<button class="btn-primary" onclick="openPaySheet('${key}','${billerId}')">Edit Payment</button>`;
+    html+=`<button class="btn-danger" onclick="unpayBill('${key}')">Mark as Unpaid</button>`;
+  } else {
+    html+=`</div>`;
+    html+=`<button class="btn-primary" onclick="openPaySheet('${key}','${billerId}')">Mark as Paid</button>`;
+  }
+  document.getElementById('bill-sheet-body').innerHTML=html;
+  openOverlay('overlay-bill');
+}
+
+function row(label,val){
+  return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
+    <span style="font-size:13px;color:var(--ink2)">${label}</span>
+    <span style="font-size:14px;font-weight:500;color:var(--ink)">${val}</span>
+  </div>`;
+}
+
+function handlePayImg(e){
+  const f=e.target.files[0]; if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    payProof=ev.target.result;
+    document.getElementById('pay-preview').src=payProof;
+    document.getElementById('pay-preview').style.display='block';
+    document.getElementById('pay-proof-btns').style.display='flex';
+    document.getElementById('pay-dropz').style.display='none';
+  };
+  r.readAsDataURL(f);
+}
+function removePayProof(){payProof=null;resetPayProofUI();}
+function resetPayProofUI(){
+  document.getElementById('pay-preview').style.display='none';
+  document.getElementById('pay-proof-btns').style.display='none';
+  document.getElementById('pay-dropz').style.display='block';
+  document.getElementById('pay-img').value='';
+}
+
+async function savePayment(){
+  const amount=parseFloat(document.getElementById('pay-amount').value);
+  const datePaid=document.getElementById('pay-date').value;
+  if(!amount||amount<=0){toast('Please enter the amount paid');return;}
+  if(!datePaid){toast('Please enter the date paid');return;}
+  const btn=document.getElementById('pay-save-btn');
+  btn.disabled=true; btn.textContent='Saving…';
+  state.payments[payingKey]={status:'paid',amount,datePaid,proof:payProof||null};
+  saveLocal(); closeOverlay('overlay-pay'); renderAll();
+  await saveToDrive();
+  toast('Payment saved ✓');
+  btn.disabled=false; btn.textContent='Mark as Paid';
+}
+
+async function unpayBill(key){
+  if(!confirm('Mark this bill as unpaid?'))return;
+  delete state.payments[key];
+  saveLocal(); closeOverlay('overlay-bill'); renderAll();
+  await saveToDrive();
+}
+
+// ═══════════════════════════════════════════════════════
+//  OVERLAYS / LIGHTBOX / TOAST
+// ═══════════════════════════════════════════════════════
+function openOverlay(id){document.getElementById(id).classList.add('on')}
+function closeOverlay(id){document.getElementById(id).classList.remove('on')}
+function closeBg(id){return;} // tapping bg doesn't close (prevents accidental closes on mobile)
+
+function openLb(src, key){
+  let img='';
+  if(src==='pay')img=payProof||'';
+  else if(src==='bill'&&key)img=(state.payments[key]&&state.payments[key].proof)||'';
+  document.getElementById('lbimg').src=img;
+  document.getElementById('lb').classList.add('on');
+}
+function closeLb(){document.getElementById('lb').classList.remove('on')}
+
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2800)}
+
+init();
+</script>
+</body>
+</html>
